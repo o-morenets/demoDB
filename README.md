@@ -80,3 +80,24 @@ Run `docker compose up` - creates `MySQL` (port:`3307`) and `PostgreSQL` (potr:`
 
 #### [OneToOneDemo](src/main/java/hibernate/entitymanager/relations/one_to_one/OneToOneDemo.java)
 - used entities: `User`, `Address`, `Profile`, `Photo`, `Message`, `AddressEmbeddable`
+
+
+## Locking Demo
+
+### `jdbc:postgresql://localhost:5433/postgres` - uses [persistence.xml](src/main/resources/META-INF/persistence.xml)
+
+Both demos run **2 threads** that read and update the same row of the `locked_accounts` table
+(used entity: [Account](src/main/java/hibernate/entitymanager/locking/entity/Account.java))
+
+#### [OptimisticLockDemo](src/main/java/hibernate/entitymanager/locking/OptimisticLockDemo.java)
+- nothing is locked in the DB: the `@Version` column is added to the `WHERE` clause of the `UPDATE`
+  (`update locked_accounts set balance=?, version=? where id=? and version=?`)
+- both threads read the same version, so the update of the second thread matches 0 rows and Hibernate throws
+  an `OptimisticLockException` (`RollbackException -> OptimisticLockException -> StaleObjectStateException`)
+- result: balance = `150.0`, the update of the second thread is rejected, **no lost update**
+
+#### [PessimisticLockDemo](src/main/java/hibernate/entitymanager/locking/PessimisticLockDemo.java)
+- the row is locked in the DB (`SELECT ... FOR NO KEY UPDATE`) until the transaction is committed
+- the second thread is blocked by the DB until the first one releases the lock, so it reads the fresh value
+- result: balance = `200.0`, both updates are applied, **no lost update**
+
