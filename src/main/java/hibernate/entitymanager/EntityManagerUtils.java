@@ -1,9 +1,9 @@
 package hibernate.entitymanager;
 
+import java.util.function.Consumer;
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
-
-import java.util.function.Consumer;
 
 public class EntityManagerUtils {
 
@@ -14,7 +14,13 @@ public class EntityManagerUtils {
             entityManagerConsumer.accept(em);
             em.getTransaction().commit();
         } catch (Exception e) {
-            em.getTransaction().rollback();
+            if (em.getTransaction().isActive()) {
+                try {
+                    em.getTransaction().rollback();
+                } catch (Exception ex) {
+                    e.addSuppressed(ex);
+                }
+            }
             throw e;
         } finally {
             em.close();
